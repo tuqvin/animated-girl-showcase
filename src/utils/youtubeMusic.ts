@@ -1,92 +1,95 @@
-/**
- * Loads the YouTube IFrame API and hands back a player for the background song.
- * Nothing is downloaded or stored: the audio streams from YouTube when the
- * visitor asks for it, and the visitor's photos never leave their device.
- */
-
+/** YouTube stays in its visible player; no recording or photo is uploaded. */
 interface YtPlayer {
   playVideo(): void;
   pauseVideo(): void;
   destroy(): void;
 }
-
-interface YtPlayerEvent {
-  target: YtPlayer;
-}
-
+interface YtPlayerEvent { target: YtPlayer; data?: number }
 interface YtNamespace {
-  Player: new (
-    element: HTMLElement | string,
-    options: {
-      videoId: string;
-      playerVars: Record<string, string | number>;
-      events: { onReady?: (event: YtPlayerEvent) => void; onError?: (event: YtPlayerEvent) => void };
-    },
-  ) => YtPlayer;
+  Player: new (element: HTMLElement, options: {
+    videoId: string;
+    width: number;
+    height: number;
+    playerVars: Record<string, string | number>;
+    events: {
+      onReady: (event: YtPlayerEvent) => void;
+      onError: (event: YtPlayerEvent) => void;
+      onStateChange: (event: YtPlayerEvent) => void;
+      onAutoplayBlocked: () => void;
+    };
+  }) => YtPlayer;
 }
-
 declare global {
-  interface Window {
-    YT?: YtNamespace;
-    onYouTubeIframeAPIReady?: () => void;
-  }
+  interface Window { YT?: YtNamespace; onYouTubeIframeAPIReady?: () => void }
 }
-
-const API_SRC = "https://www.youtube.com/iframe_api";
-
+let apiPromise: Promise<YtNamespace> | null = null;
 function loadApi(): Promise<YtNamespace> {
   if (window.YT?.Player) return Promise.resolve(window.YT);
-
-  return new Promise((resolve, reject) => {
+  if (apiPromise) return apiPromise;
+  apiPromise = new Promise<YtNamespace>((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error('YouTube took too long to load')), 12000);
     const previous = window.onYouTubeIframeAPIReady;
     window.onYouTubeIframeAPIReady = () => {
       previous?.();
+      window.clearTimeout(timer);
       if (window.YT?.Player) resolve(window.YT);
-      else reject(new Error("YouTube API loaded without a player"));
+      else reject(new Error('YouTube is unavailable'));
     };
-
-    if (!document.querySelector(`script[src="${API_SRC}"]`)) {
-      const tag = document.createElement("script");
-      tag.src = API_SRC;
-      tag.async = true;
-      tag.onerror = () => reject(new Error("YouTube API could not be reached"));
-      document.head.appendChild(tag);
-    }
-
-    window.setTimeout(() => reject(new Error("YouTube API took too long")), 9000);
-  });
+    const src = 'https://www.youtube.com/iframe_api';
+    document.querySelector(`script[src="${src}"]`)?.remove();
+    const tag = document.createElement('script');
+    tag.src = src;
+    tag.async = true;
+    tag.onerror = () => {
+      window.clearTimeout(timer);
+      reject(new Error('YouTube could not be reached'));
+    };
+    document.head.appendChild(tag);
+  }).catch((error: unknown) => { apiPromise = null; throw error; });
+  return apiPromise;
 }
-
-export interface BackgroundSong {
-  play(): void;
-  pause(): void;
-  dispose(): void;
-}
-
-/** Builds a player inside `host`. Rejects if YouTube is blocked or the video cannot be played. */
-export async function createBackgroundSong(videoId: string, host: HTMLElement): Promise<BackgroundSong> {
+export interface BackgroundSong { play(): void; pause(): void; dispose(): void }
+export type SongStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'blocked' | 'restricted' | 'error';
+export async function createBackgroundSong(
+  videoId: string, host: HTMLElement, onStatus: (status: SongStatus) => void, signal: AbortSignal,
+): Promise<BackgroundSong> {
   const YT = await loadApi();
-
-  return new Promise<BackgroundSong>((resolve, reject) => {
-    const player = new YT.Player(host, {
-      videoId,
-      playerVars: {
-        controls: 0,
-        disablekb: 1,
-        modestbranding: 1,
-        playsinline: 1,
-        loop: 1,
-        playlist: videoId,
-        origin: window.location.origin,
-      },
+  if (signal.aborted) throw new Error('Cancelled');
+  return new Promise((resolve, reject) => {
+    let ready = false;
+    let player: YtPlayer | null = null;
+    const cancel = () => { window.clearTimeout(timer); player?.destroy(); reject(new Error('Cancelled')); };
+    const timer = window.setTimeout(() => {
+      player?.destroy();
+      signal.removeEventListener('abort', cancel);
+      reject(new Error('The song player took too long to load'));
+    }, 12000);
+    signal.addEventListener('abort', cancel, { once: true });
+    player = new YT.Player(host, {
+      videoId, width: 320, height: 200,
+      playerVars: { controls: 1, playsinline: 1, loop: 1, playlist: videoId, origin: window.location.origin },
       events: {
-        onReady: () =>
-          resolve({
-            play: () => player.playVideo(),
-            pause: () => player.pauseVideo(),
-            dispose: () => player.destroy(),
-          }),
-        onError: () => reject(new Error("This video cannot be played here")),
+        onReady: ({ target }) => {
+          ready = true;
+          window.clearTimeout(timer);
+          signal.removeEventListener('abort', cancel);
+          resolve({ play: () => target.playVideo(), pause: () => target.pauseVideo(), dispose: () => {
+            signal.removeEventListener('abort', cancel);
+            target.destroy();
+          } });
+        },
+        onStateChange: ({ data }) => {
+          if (signal.aborted) return;
+          if (data === 1) onStatus('playing');
+          else if (data === 2 || data === 0) onStatus('paused');
+          else if (data === 3) onStatus('loading');
+        },
+        onAutoplayBlocked: () => { if (!signal.aborted) onStatus('blocked'); },
+        onError: ({ data }) => {
+          window.clearTimeout(timer);
+          if (!signal.aborted) onStatus(data === 101 || data === 150 ? 'restricted' : 'error');
+          if (!ready) { player?.destroy(); reject(new Error('This song cannot play here')); }
+        },
       },
     });
   });

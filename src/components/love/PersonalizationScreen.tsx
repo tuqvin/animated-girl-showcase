@@ -4,7 +4,9 @@ import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
 import { Textarea } from "@/components/ui/textarea";
 import type { Portrait, PortraitOptions } from "@/utils/portrait";
+import type { SongChoice } from "@/utils/songChoice";
 import { PortraitCanvas } from "./PortraitCanvas";
+import { SongPicker } from "./SongPicker";
 
 export interface Dedication {
   name: string;
@@ -21,6 +23,8 @@ interface Props {
   onReveal: () => void;
   onSkip: () => void;
   onBack: () => void;
+  song: SongChoice;
+  onSong: (song: SongChoice) => void;
 }
 
 const STYLES = [
@@ -79,6 +83,7 @@ export function PersonalizationScreen(p: Props) {
             <Textarea value={d.message} maxLength={180} rows={2} onChange={(e) => p.onDedication({ ...d, message: e.target.value })} />
           </label>
         </div>
+        <SongPicker song={p.song} onSong={p.onSong} />
         <Group title="Style">
           <div className="grid grid-cols-2 gap-2">
             {STYLES.map(([id, label]) => (

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import iffa from "@/assets/iffa_portrait.jpg.asset.json";
 import { Button } from "@/components/ui/button";
 import { useImageUpload } from "@/hooks/useImageUpload";
-import { SONG_TITLE, useBackgroundMusic } from "@/hooks/useBackgroundMusic";
+import { useBackgroundMusic } from "@/hooks/useBackgroundMusic";
 import { useMotion } from "@/hooks/useMotion";
 import { usePortraitGenerator } from "@/hooks/usePortraitGenerator";
 import { DEFAULT_OPTIONS, type FocusPoint } from "@/utils/portrait";
@@ -68,14 +68,14 @@ export function LoveExperience() {
             Love in 60 Languages
           </button>
           <div className="flex items-center gap-1">
-            <MusicControl on={music.on} onToggle={music.toggle} />
+            <MusicControl status={music.status} disabled={music.choice.kind === "none"} onToggle={music.toggle} />
             <Button variant="ghost" onClick={toggleMotion}>
               {motion ? <Pause /> : <Play />}
               <span className="hidden sm:inline">{motion ? "Pause motion" : "Play motion"}</span>
             </Button>
           </div>
         </header>
-        {music.on && <NowPlaying hostRef={music.hostRef} title={SONG_TITLE} />}
+        <NowPlaying hostRef={music.hostRef} title={music.title} status={music.status} youtube={music.choice.kind === "youtube"} videoId={music.choice.kind === "youtube" ? music.choice.videoId : null} onToggle={music.toggle} />
         <AnimatePresence mode="wait">
           <m.main
             key={screen}
@@ -107,6 +107,8 @@ export function LoveExperience() {
                 dedication={dedication}
                 onOptions={setOptions}
                 onDedication={setDedication}
+                song={music.choice}
+                onSong={music.selectSong}
                 onReveal={() => setScreen("reveal")}
                 onSkip={() => {
                   setOptions(DEFAULT_OPTIONS);

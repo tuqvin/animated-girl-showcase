@@ -1,10 +1,7 @@
 # Roadmap
-- [x] Word-portrait engine, 60 languages, reveal film
-- [x] Intro dedicated to Iffa with her portrait
-- [x] Upload, personalise, artwork, PNG download — checked in the browser
-- [x] Background song: "Teri Nazron Ke Sadke" (Ruposh OST) from YouTube, with an on/off control
-- [x] Original in-browser melody takes over if YouTube can't be reached
-- [x] Fix: every screen change crashed the whole app (an effect returned a promise)
-- [ ] Watch Iffa's opening film end to end
-- [ ] Check the layout on a phone
-- [ ] Confirm the sixty translations with native speakers
+- [x] Fix song playback lifecycle and show confirmed playback / blocked status
+- [x] Add YouTube-link song choice when personalizing a new photo
+- [x] Check song switching, pause/resume, errors, and mobile layout in the browser
+- [x] Run music regression tests (24 tests passed)
+- [ ] Play the original recording inside the app — both official uploads tested return YouTube error 150; requires an upload whose owner permits embedding. The app offers an Open song on YouTube link.
+- [ ] Confirm the sixty translations with native speakers (requires native-speaker review)
