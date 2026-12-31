@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project decisions
+- Portrait work (analysis, layout, export) runs only in the browser under `src/utils`; no server functions touch photos, because visitors were promised privacy.
+- The film draws words with WebGL2 instancing (`portraitStage.ts`) and exports with Canvas 2D text (`canvasExport.ts`); both read the same layout, because 2D text cannot animate thousands of words on phones.
+- Screens are steps of `src/components/love/LoveExperience.tsx`, not routes, because a photo in memory cannot survive a deep link.
