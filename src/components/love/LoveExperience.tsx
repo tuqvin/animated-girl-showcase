@@ -4,11 +4,14 @@ import { useEffect, useState } from "react";
 import iffa from "@/assets/iffa_portrait.jpg.asset.json";
 import { Button } from "@/components/ui/button";
 import { useImageUpload } from "@/hooks/useImageUpload";
+import { SONG_TITLE, useBackgroundMusic } from "@/hooks/useBackgroundMusic";
 import { useMotion } from "@/hooks/useMotion";
 import { usePortraitGenerator } from "@/hooks/usePortraitGenerator";
 import { DEFAULT_OPTIONS, type FocusPoint } from "@/utils/portrait";
 import { ArtworkScreen } from "./ArtworkScreen";
 import { IntroScreen } from "./IntroScreen";
+import { MusicControl } from "./MusicControl";
+import { NowPlaying } from "./NowPlaying";
 import { PersonalizationScreen } from "./PersonalizationScreen";
 import { RevealAnimation } from "./RevealAnimation";
 import { UploadScreen } from "./UploadScreen";
@@ -28,6 +31,7 @@ const NO_DEDICATION = { name: "", message: "" };
 export function LoveExperience() {
   const [screen, setScreen] = useState<Screen>("intro");
   const { motion, toggleMotion } = useMotion();
+  const music = useBackgroundMusic();
   const upload = useImageUpload();
   const [photo, setPhoto] = useState<HTMLCanvasElement | null>(null);
   const [options, setOptions] = useState(DEFAULT_OPTIONS);
@@ -39,7 +43,11 @@ export function LoveExperience() {
     img.src = iffa.url;
     img.decode().then(() => setOpeningPhoto(img), (e: unknown) => console.error(e));
   }, []);
-  useEffect(() => window.scrollTo(0, 0), [screen]);
+  // Braces matter: this environment's scrollTo hands back a promise, and an
+  // effect that returns one makes React throw the next time the screen changes.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [screen]);
 
   const opening = usePortraitGenerator(openingPhoto, DEFAULT_OPTIONS, OPENING_FOCUS);
   const mine = usePortraitGenerator(photo, options);
@@ -59,11 +67,15 @@ export function LoveExperience() {
           <button type="button" onClick={() => reset("intro")} className="min-h-11 font-display text-lg italic text-foreground">
             Love in 60 Languages
           </button>
-          <Button variant="ghost" onClick={toggleMotion}>
-            {motion ? <Pause /> : <Play />}
-            {motion ? "Pause motion" : "Play motion"}
-          </Button>
+          <div className="flex items-center gap-1">
+            <MusicControl on={music.on} onToggle={music.toggle} />
+            <Button variant="ghost" onClick={toggleMotion}>
+              {motion ? <Pause /> : <Play />}
+              <span className="hidden sm:inline">{motion ? "Pause motion" : "Play motion"}</span>
+            </Button>
+          </div>
         </header>
+        {music.on && <NowPlaying hostRef={music.hostRef} title={SONG_TITLE} />}
         <AnimatePresence mode="wait">
           <m.main
             key={screen}
